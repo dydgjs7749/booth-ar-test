@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>모듈부스 AR 테스트</title>
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#666,#9a9a9a);--red:#e4002b;--stage:light-dark(#e9ebee,#1a1c1f)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Noto Sans KR",sans-serif}
+header{border-top:6px solid var(--ink);padding:12px 16px 6px}
+h1{font-size:26px;line-height:1.1;margin:0}
+header p,.note{color:var(--mut);font-size:13px;margin:4px 0 0}
+.stage{background:var(--stage);height:62vh;position:relative}
+model-viewer{width:100%;height:100%}
+#ar{position:absolute;right:12px;bottom:12px;min-height:48px;padding:0 18px;border:0;background:var(--red);color:#fff;font:700 16px system-ui,sans-serif}
+.ctl{padding:14px 16px;display:grid;gap:12px}
+.ctl h2{font-size:14px;margin:0 0 6px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button.b{min-height:44px;padding:0 14px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);font:700 15px system-ui,sans-serif}
+button.b[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.msg{position:absolute;left:12px;top:10px;font-size:13px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+<h1>코엑스 모듈부스 10부스 · AR 테스트</h1>
+<p>폭 약 15m × 깊이 6.2m × 높이 3.8m · AR은 실제 크기(1:1)로 놓입니다</p>
+</header>
+<div class="stage">
+<model-viewer id="mv" src="module10_ar.glb" alt="모듈부스 3D 모델" camera-controls touch-action="pan-y" shadow-intensity="0.6" tone-mapping="neutral" camera-orbit="-20deg 62deg auto" ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" ar-placement="floor" interaction-prompt="none">
+<button slot="ar-button" id="ar">AR로 보기</button>
+</model-viewer>
+<div class="msg" id="msg">불러오는 중… (약 6.7MB)</div>
+</div>
+<section class="ctl">
+<div><h2>빠른 보기</h2><div class="row" id="pre"></div></div>
+<div><h2>묶음 켜기/끄기</h2><div class="row" id="grp"></div>
+<p class="note">묶음 끄기는 화면 보기와 크롬 AR(WebXR)에만 반영됩니다. 구글 Scene Viewer·아이폰 AR은 모델 전체로 뜹니다.</p></div>
+<div><h2>시점</h2><div class="row" id="cam"></div></div>
+<p class="note">AR: 안드로이드 크롬(ARCore 지원 폰) 또는 아이폰 사파리에서 이 주소를 직접 여세요. 바닥을 비춘 뒤 모델이 놓이면 두 손가락으로 돌릴 수 있습니다. 위치 오차가 있어 마킹 대용은 아닙니다. 시험용 공개 페이지입니다.</p>
+</section>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
+<script type="module">
+{
+const G=[['fabric','패브릭(+데칼)'],['finish','마감재'],['back','뒷벽'],['side','측벽'],['front','정면'],['maxima','맥시마'],['light','도광판'],['led','LED바'],['sign','간판'],['info','인포'],['table','테이블']];
+const on=Object.fromEntries(G.map(g=>[g[0],true]));
+const PRE=[['모두 켬',()=>G.forEach(g=>on[g[0]]=true)],['구조만',()=>{G.forEach(g=>on[g[0]]=true);on.fabric=false;on.finish=false}],['프레임만',()=>{G.forEach(g=>on[g[0]]=false);['back','side','front','maxima'].forEach(k=>on[k]=true)}]];
+const CAM=[['조감','-20deg 62deg auto'],['정면','0deg 82deg auto'],['위에서','0deg 1deg auto'],['왼쪽','-70deg 75deg auto'],['오른쪽','70deg 75deg auto']];
+const mv=document.getElementById('mv'),$=i=>document.getElementById(i);
+const grpOf=n=>{n=n.replace(/^U_/,'');const k=n.split('__')[0];return k==='glow'||k==='floor'?null:k};
+$('grp').innerHTML=G.map(g=>`<button class="b" data-k="${g[0]}" aria-pressed="true">${g[1]}</button>`).join('');
+$('pre').innerHTML=PRE.map((p,i)=>`<button class="b" data-p="${i}">${p[0]}</button>`).join('');
+$('cam').innerHTML=CAM.map((c,i)=>`<button class="b" data-c="${i}">${c[0]}</button>`).join('');
+$('grp').onclick=e=>{const k=e.target.dataset.k;if(!k)return;on[k]=!on[k];sync()};
+$('pre').onclick=e=>{const p=e.target.dataset.p;if(p==null)return;PRE[p][1]();sync()};
+$('cam').onclick=e=>{const c=e.target.dataset.c;if(c==null)return;mv.cameraOrbit=CAM[c][1];mv.cameraTarget='auto auto auto';mv.fieldOfView='auto'};
+function sync(){
+ for(const b of $('grp').children)b.setAttribute('aria-pressed',on[b.dataset.k]);
+ if(!mv.model)return;
+ for(const m of mv.model.materials){const k=grpOf(m.name);if(!k)continue;const v=on[k];m.setAlphaMode(v?'OPAQUE':'BLEND');m.pbrMetallicRoughness.setBaseColorFactor([0,0,0,v?1:0]);m.setEmissiveFactor(v?[1,1,1]:[0,0,0])}
+}
+mv.addEventListener('progress',e=>{$('msg').textContent=e.detail.totalProgress<1?`불러오는 중… ${Math.round(e.detail.totalProgress*100)}%`:''});
+mv.addEventListener('load',sync);
+mv.addEventListener('error',()=>{$('msg').textContent='모델을 불러오지 못했습니다.'});
+mv.addEventListener('ar-status',e=>{if(e.detail.status==='failed')$('msg').textContent='이 기기·브라우저에서는 AR을 열 수 없습니다.'});
+}
+</script>
+</body>
+</html>
